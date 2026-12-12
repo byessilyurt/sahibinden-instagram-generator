@@ -33,3 +33,6 @@ npm-debug.log*
 
 # Bundle location (regenerated)
 server/public/bundle-location.json
+
+# Packaged extension for the Chrome Web Store
+extension.zip

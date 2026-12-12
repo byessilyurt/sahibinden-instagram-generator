@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sahibinden Instagram Generator",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Generate Instagram posts and stories from sahibinden.com listings",
   "permissions": [
     "activeTab",
