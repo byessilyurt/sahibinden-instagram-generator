@@ -1,37 +1,37 @@
 import React from 'react';
-import { AbsoluteFill, Img, staticFile } from 'remotion';
+import { AbsoluteFill, Img } from 'remotion';
 
-// Tasarımın alacağı verilerin tipi
 export type PostProps = {
   baslik: string;
   fiyat: string;
   konum: string;
-  image1: string; // HTTP URL (public klasöründen serve edilen resim)
+  image1: string; // HTTP URL served by /api/temp-image
+  agentName?: string;
+  agentLogo?: string;
 };
 
-export const PostTemplate: React.FC<PostProps> = ({ baslik, fiyat, konum, image1 }) => {
+export const PostTemplate: React.FC<PostProps> = ({ baslik, fiyat, konum, image1, agentName, agentLogo }) => {
   return (
-    <AbsoluteFill style={{ backgroundColor: 'white' }}>
+    <AbsoluteFill style={{ backgroundColor: 'white', fontFamily: 'sans-serif' }}>
 
-      {/* 1. Arka Plan Resmi (Full Screen) */}
+      {/* Background image */}
       <AbsoluteFill>
         <Img src={image1} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       </AbsoluteFill>
 
-      {/* 2. Karartma (Gradient) - Yazılar okunsun diye */}
+      {/* Gradient so the text stays readable */}
       <AbsoluteFill style={{
         background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 50%)'
       }} />
 
-      {/* 3. Yazı Katmanı */}
+      {/* Text */}
       <AbsoluteFill style={{
         justifyContent: 'flex-end',
         padding: 60,
         paddingBottom: 100
       }}>
-        {/* Fiyat Kutusu */}
         <div style={{
-          backgroundColor: '#eab308', // Altın sarısı
+          backgroundColor: '#eab308',
           color: 'black',
           padding: '10px 30px',
           borderRadius: 15,
@@ -44,44 +44,60 @@ export const PostTemplate: React.FC<PostProps> = ({ baslik, fiyat, konum, image1
           {fiyat}
         </div>
 
-        {/* Başlık */}
         <div style={{
           color: 'white',
           fontSize: 40,
-          fontFamily: 'sans-serif',
           fontWeight: 800,
           lineHeight: 1.2,
           marginBottom: 10,
-          textShadow: '2px 2px 4px black'
+          textShadow: '2px 2px 4px black',
+          display: '-webkit-box',
+          WebkitLineClamp: 3,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
         }}>
-          {baslik.toUpperCase()}
+          {baslik.toLocaleUpperCase('tr-TR')}
         </div>
 
-        {/* Konum */}
-        <div style={{
-          color: '#d1d5db',
-          fontSize: 30,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10
-        }}>
-          📍 {konum}
-        </div>
-
+        {konum && (
+          <div style={{
+            color: '#d1d5db',
+            fontSize: 30,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10
+          }}>
+            📍 {konum}
+          </div>
+        )}
       </AbsoluteFill>
 
-      {/* 4. Sağ Üst Logo (Sizin Markanız) */}
-      <div style={{
-        position: 'absolute',
-        top: 40,
-        right: 40,
-        background: 'white',
-        padding: '10px 20px',
-        borderRadius: 8,
-        fontWeight: 'bold'
-      }}>
-        YOUR BRAND
-      </div>
+      {/* Agent branding, top right */}
+      {(agentLogo || agentName) && (
+        <div style={{
+          position: 'absolute',
+          top: 40,
+          right: 40,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          background: 'white',
+          padding: agentLogo ? '8px 20px 8px 8px' : '10px 20px',
+          borderRadius: 40,
+          fontSize: 26,
+          fontWeight: 'bold',
+          color: '#111',
+          maxWidth: 520,
+          boxShadow: '0 6px 16px rgba(0,0,0,0.25)'
+        }}>
+          {agentLogo && (
+            <Img src={agentLogo} style={{ width: 60, height: 60, borderRadius: 30, objectFit: 'cover' }} />
+          )}
+          {agentName && (
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{agentName}</span>
+          )}
+        </div>
+      )}
 
     </AbsoluteFill>
   );

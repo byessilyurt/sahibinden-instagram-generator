@@ -1,10 +1,6 @@
 // Sahibinden Instagram Generator - Popup Script (UI Only)
 // All heavy lifting is done by background.js service worker
 
-const CONFIG = {
-  MAX_IMAGES: 6
-};
-
 // DOM Elements
 const statusBox = document.getElementById('statusBox');
 const statusTitle = document.getElementById('statusTitle');
@@ -101,7 +97,9 @@ function scrapePageData() {
     return {
       baslik: titleEl ? titleEl.innerText.trim() : "Baslik Yok",
       fiyat: cleanPrice,
-      konum: locationEl ? locationEl.innerText.replace(/\s\s+/g, ' ').trim() : ""
+      konum: locationEl
+        ? locationEl.innerText.split('\n').map(part => part.trim()).filter(Boolean).join(' / ')
+        : ""
     };
   };
 
@@ -198,151 +196,133 @@ function scrapePageData() {
   })();
 }
 
-// Check for active jobs and update UI
+const IMAGE_LABEL = 'Instagram Post Olustur';
+const VIDEO_LABEL = 'Instagram Story Olustur';
+const SPINNER = '<div class="spinner"></div> ';
+
+let dataReady = false;
+let lastShownJobId = null;
+
+function resetButtons() {
+  imageBtn.disabled = !dataReady;
+  videoBtn.disabled = !dataReady;
+  imageText.textContent = IMAGE_LABEL;
+  videoText.textContent = VIDEO_LABEL;
+}
+
+function showGenerating(type) {
+  imageBtn.disabled = true;
+  videoBtn.disabled = true;
+  if (type === 'image') {
+    imageText.innerHTML = SPINNER + 'Olusturuluyor...';
+  } else {
+    videoText.innerHTML = SPINNER + 'Olusturuluyor (30-90sn)...';
+  }
+  setStatus('loading', type === 'image' ? 'Resim Olusturuluyor' : 'Video Olusturuluyor',
+    'Arka planda calisiyor. Pencereyi kapatabilirsiniz.');
+}
+
+// Reflect background jobs in the UI, including ones that finished while the popup was closed
 async function checkActiveJobs() {
   if (!currentTabId) return;
 
   const response = await sendMessage('GET_STATUS', { tabId: currentTabId });
-  const generatingJobs = (response.jobs || []).filter(j => j.status === 'generating');
+  const jobs = (response && response.jobs) || [];
+  const generating = jobs.find(j => j.status === 'generating');
 
-  if (generatingJobs.length > 0) {
-    const job = generatingJobs[0];
-    if (job.type === 'image') {
-      imageBtn.disabled = true;
-      imageText.innerHTML = '<div class="spinner"></div> Olusturuluyor...';
-    } else if (job.type === 'video') {
-      videoBtn.disabled = true;
-      imageBtn.disabled = true;
-      videoText.innerHTML = '<div class="spinner"></div> Olusturuluyor...';
+  if (generating) {
+    showGenerating(generating.type);
+    return;
+  }
+
+  resetButtons();
+
+  const finished = jobs.filter(j => j.tabId === currentTabId && j.finishedAt).pop();
+  if (finished && finished.jobId !== lastShownJobId) {
+    lastShownJobId = finished.jobId;
+    const label = finished.type === 'image' ? 'Instagram Post' : 'Instagram Story';
+    if (finished.status === 'completed') {
+      setStatus('success', 'Tamamlandi', `${label} indirildi.`);
+    } else {
+      setStatus('error', 'Hata', finished.error || `${label} olusturulamadi.`);
     }
-    setStatus('loading', 'Olusturuluyor', 'Arka planda calisiyor. Pencereyi kapatabilirsiniz.');
   }
 }
 
-// Start polling for job status
 function startStatusPolling() {
   if (statusPollInterval) return;
-  statusPollInterval = setInterval(checkActiveJobs, 2000);
+  statusPollInterval = setInterval(checkActiveJobs, 1500);
 }
 
-// Initialize popup
+async function scrapeCurrentTab(tabId) {
+  const results = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: scrapePageData
+  });
+  const data = results && results[0] && results[0].result;
+  if (!data) {
+    return { error: 'Sayfa okunamadi. Sayfayi yenileyip tekrar deneyin.' };
+  }
+  return data;
+}
+
 async function init() {
   try {
-    // Get current tab
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     currentTabId = tab.id;
 
-    // Check if on sahibinden
-    if (!tab.url.includes('sahibinden.com')) {
+    if (!tab.url || !/^https:\/\/(www\.)?sahibinden\.com\//.test(tab.url)) {
       setStatus('error', 'Hatali Sayfa', 'Lutfen bir sahibinden.com ilan sayfasina gidin.');
       return;
     }
 
-    // Check for active jobs first
-    await checkActiveJobs();
-    startStatusPolling();
-
-    // Check for cached data
     const cached = await sendMessage('GET_DATA', { tabId: currentTabId });
+    let data = cached && cached.data;
 
-    if (cached.data) {
-      // Use cached data
-      setStatus('success', 'Hazir', 'Ilan verileri hazir. Simdi olusturabilirsiniz.');
-      showListingInfo(cached.data);
-      imageBtn.disabled = false;
-      videoBtn.disabled = false;
-    } else {
-      // Auto-scrape
+    if (!data) {
       setStatus('loading', 'Taraniyor', 'Sayfa verileri aliniyor...');
-
-      const results = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: scrapePageData
-      });
-
-      const data = results[0].result;
-
+      data = await scrapeCurrentTab(tab.id);
       if (data.error) {
         setStatus('error', 'Hata', data.error);
         return;
       }
-
-      // Store in background
       await sendMessage('STORE_DATA', { tabId: currentTabId, data });
-
-      setStatus('success', 'Hazir', 'Ilan verileri alindi. Simdi olusturabilirsiniz.');
-      showListingInfo(data);
-      imageBtn.disabled = false;
-      videoBtn.disabled = false;
     }
 
+    dataReady = true;
+    showListingInfo(data);
+    setStatus('success', 'Hazir', 'Ilan verileri hazir. Simdi olusturabilirsiniz.');
+    resetButtons();
+
+    await checkActiveJobs();
+    startStatusPolling();
   } catch (error) {
     setStatus('error', 'Hata', error.message);
   }
 }
 
-// Generate Image button
-imageBtn.addEventListener('click', async () => {
+async function startGeneration(type) {
   if (!currentTabId) return;
 
   const cached = await sendMessage('GET_DATA', { tabId: currentTabId });
-  if (!cached.data) {
+  if (!cached || !cached.data) {
     setStatus('error', 'Hata', 'Veri bulunamadi. Sayfayi yenileyin.');
     return;
   }
 
-  imageBtn.disabled = true;
-  imageText.innerHTML = '<div class="spinner"></div> Olusturuluyor...';
-  setStatus('loading', 'Resim Olusturuluyor', 'Arka planda calisiyor. Pencereyi kapatabilirsiniz.');
-
-  const response = await sendMessage('GENERATE_IMAGE', {
+  showGenerating(type);
+  const response = await sendMessage(type === 'image' ? 'GENERATE_IMAGE' : 'GENERATE_VIDEO', {
     tabId: currentTabId,
     data: cached.data
   });
 
-  if (response.error) {
-    setStatus('error', 'Hata', response.error);
-    imageBtn.disabled = false;
-    imageText.textContent = 'Instagram Post Olustur';
+  if (!response || response.error) {
+    setStatus('error', 'Hata', (response && response.error) || 'Arka plan servisine ulasilamadi.');
+    resetButtons();
   }
-  // Job started - polling will handle status updates
-});
+}
 
-// Generate Video button
-videoBtn.addEventListener('click', async () => {
-  if (!currentTabId) return;
+imageBtn.addEventListener('click', () => startGeneration('image'));
+videoBtn.addEventListener('click', () => startGeneration('video'));
 
-  const cached = await sendMessage('GET_DATA', { tabId: currentTabId });
-  if (!cached.data) {
-    setStatus('error', 'Hata', 'Veri bulunamadi. Sayfayi yenileyin.');
-    return;
-  }
-
-  videoBtn.disabled = true;
-  imageBtn.disabled = true;
-  videoText.innerHTML = '<div class="spinner"></div> Olusturuluyor (30-60sn)...';
-  setStatus('loading', 'Video Olusturuluyor', 'Arka planda calisiyor. Pencereyi kapatabilirsiniz.');
-
-  const response = await sendMessage('GENERATE_VIDEO', {
-    tabId: currentTabId,
-    data: cached.data
-  });
-
-  if (response.error) {
-    setStatus('error', 'Hata', response.error);
-    videoBtn.disabled = false;
-    imageBtn.disabled = false;
-    videoText.textContent = 'Instagram Story Olustur';
-  }
-  // Job started - polling will handle status updates
-});
-
-// Cleanup on popup close
-window.addEventListener('unload', () => {
-  if (statusPollInterval) {
-    clearInterval(statusPollInterval);
-  }
-});
-
-// Start
 init();

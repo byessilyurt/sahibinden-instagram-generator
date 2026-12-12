@@ -9,14 +9,14 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@remotion/bundler": "^4.0.382",
-    "@remotion/cli": "^4.0.382",
-    "@remotion/renderer": "^4.0.382",
-    "next": "16.0.7",
+    "@remotion/bundler": "^4.0.549",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/renderer": "^4.0.549",
+    "next": "^16.5.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "remotion": "^4.0.382",
-    "sharp": "^0.34.5"
+    "remotion": "^4.0.549",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -24,7 +24,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.0.7",
+    "eslint-config-next": "^16.5.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
