@@ -1,17 +1,11 @@
 import React from 'react';
 import { AbsoluteFill, Img, useCurrentFrame, interpolate } from 'remotion';
 
-// Story props type - 6 images + agent branding + listing info
 export type StoryProps = {
   baslik: string;
   fiyat: string;
   konum: string;
-  image1: string;
-  image2: string;
-  image3: string;
-  image4: string;
-  image5: string;
-  image6: string;
+  images: string[];
   // Agent branding
   agentName: string;
   agentPhone: string;
@@ -20,30 +14,99 @@ export type StoryProps = {
   imageOrientations?: boolean[];
 };
 
-// Configuration
-const FPS = 30;
+export const STORY_FPS = 30;
 const FRAMES_PER_IMAGE = 90; // 3 seconds per image
 const TRANSITION_FRAMES = 15; // 0.5 seconds transition
 const ENDING_FRAMES = 60; // 2 seconds for ending screen
 const ENDING_FADE_FRAMES = 15; // 0.5 seconds fade-in
 
+export const storyDurationInFrames = (imageCount: number) =>
+  Math.max(1, imageCount) * FRAMES_PER_IMAGE + ENDING_FRAMES;
+
+// Image layer with blur-fill for landscape images
+const ImageLayer: React.FC<{
+  src: string;
+  opacity: number;
+  isLandscape: boolean;
+  zIndex: number;
+}> = ({ src, opacity, isLandscape, zIndex }) => {
+  if (!src) return null;
+
+  // For landscape images, use blur-fill technique
+  if (isLandscape) {
+    return (
+      <AbsoluteFill style={{ opacity, zIndex }}>
+        {/* Blurred background - same image scaled to cover */}
+        <AbsoluteFill style={{ overflow: 'hidden' }}>
+          <Img
+            src={src}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              filter: 'blur(20px)',
+              transform: 'scale(1.1)',
+            }}
+          />
+        </AbsoluteFill>
+        {/* Dark overlay to make content readable */}
+        <AbsoluteFill
+          style={{
+            background: 'rgba(0,0,0,0.3)',
+          }}
+        />
+        {/* Clear foreground image - centered, preserving aspect ratio */}
+        <AbsoluteFill
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingTop: 100, // Space for top branding
+            paddingBottom: 350, // Space for bottom info
+          }}
+        >
+          <Img
+            src={src}
+            style={{
+              maxWidth: '95%',
+              maxHeight: '100%',
+              objectFit: 'contain',
+              borderRadius: 8,
+              boxShadow: '0 10px 40px rgba(0,0,0,0.5)',
+            }}
+          />
+        </AbsoluteFill>
+      </AbsoluteFill>
+    );
+  }
+
+  // For portrait images, use cover mode
+  return (
+    <AbsoluteFill style={{ opacity, zIndex }}>
+      <Img
+        src={src}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
+
 export const StoryTemplate: React.FC<StoryProps> = ({
   baslik,
   fiyat,
   konum,
-  image1,
-  image2,
-  image3,
-  image4,
-  image5,
-  image6,
+  images: rawImages,
   agentName,
   agentPhone,
   agentLogo,
   imageOrientations = [],
 }) => {
   const frame = useCurrentFrame();
-  const images = [image1, image2, image3, image4, image5, image6].filter(Boolean);
+  const images = rawImages.filter(Boolean);
 
   // Calculate which image to show
   const totalFramesPerImage = FRAMES_PER_IMAGE;
@@ -80,78 +143,6 @@ export const StoryTemplate: React.FC<StoryProps> = ({
   const endingFadeOpacity = isInEndingScreen
     ? interpolate(endingScreenFrame, [0, ENDING_FADE_FRAMES], [0, 1], { extrapolateRight: 'clamp' })
     : 0;
-
-  // Image layer component with blur-fill for landscape images
-  const ImageLayer: React.FC<{
-    src: string;
-    opacity: number;
-    isLandscape: boolean;
-    zIndex: number;
-  }> = ({ src, opacity, isLandscape, zIndex }) => {
-    if (!src) return null;
-
-    // For landscape images, use blur-fill technique
-    if (isLandscape) {
-      return (
-        <AbsoluteFill style={{ opacity, zIndex }}>
-          {/* Blurred background - same image scaled to cover */}
-          <AbsoluteFill style={{ overflow: 'hidden' }}>
-            <Img
-              src={src}
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                filter: 'blur(20px)',
-                transform: 'scale(1.1)',
-              }}
-            />
-          </AbsoluteFill>
-          {/* Dark overlay to make content readable */}
-          <AbsoluteFill
-            style={{
-              background: 'rgba(0,0,0,0.3)',
-            }}
-          />
-          {/* Clear foreground image - centered, preserving aspect ratio */}
-          <AbsoluteFill
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingTop: 100, // Space for top branding
-              paddingBottom: 350, // Space for bottom info
-            }}
-          >
-            <Img
-              src={src}
-              style={{
-                maxWidth: '95%',
-                maxHeight: '100%',
-                objectFit: 'contain',
-                borderRadius: 8,
-                boxShadow: '0 10px 40px rgba(0,0,0,0.5)',
-              }}
-            />
-          </AbsoluteFill>
-        </AbsoluteFill>
-      );
-    }
-
-    // For portrait images, use cover mode
-    return (
-      <AbsoluteFill style={{ opacity, zIndex }}>
-        <Img
-          src={src}
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-          }}
-        />
-      </AbsoluteFill>
-    );
-  };
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#1a1a1a' }}>
@@ -275,9 +266,13 @@ export const StoryTemplate: React.FC<StoryProps> = ({
             marginBottom: 16,
             textShadow: '2px 2px 8px rgba(0,0,0,0.8)',
             maxWidth: '100%',
+            display: '-webkit-box',
+            WebkitLineClamp: 3,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
           }}
         >
-          {baslik.toUpperCase()}
+          {baslik.toLocaleUpperCase('tr-TR')}
         </div>
 
         {/* Location */}

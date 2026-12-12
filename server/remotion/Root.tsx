@@ -1,11 +1,22 @@
 import { Composition } from 'remotion';
 import { PostTemplate, PostProps } from '../src/components/PostTemplate';
-import { StoryTemplate, StoryProps } from '../src/components/StoryTemplate';
+import { StoryTemplate, StoryProps, STORY_FPS, storyDurationInFrames } from '../src/components/StoryTemplate';
+
+const sampleStory: StoryProps = {
+  baslik: 'Örnek Başlık',
+  fiyat: '100,000 TL',
+  konum: 'İstanbul',
+  images: [],
+  agentName: '',
+  agentPhone: '',
+  agentLogo: '',
+  imageOrientations: [],
+};
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
-      {/* Instagram Post - 1080x1080 square (existing) */}
+      {/* Instagram Post - 1080x1080 */}
       <Composition
         id="InstagramPost"
         component={PostTemplate}
@@ -21,29 +32,18 @@ export const RemotionRoot: React.FC = () => {
         } as PostProps}
       />
 
-      {/* Instagram Story - 1080x1920 vertical video (new) */}
+      {/* Instagram Story - 1080x1920, 3s per image + 2s ending screen */}
       <Composition
         id="InstagramStory"
         component={StoryTemplate}
-        durationInFrames={600} // 20 seconds at 30fps (18s images + 2s ending)
-        fps={30}
+        durationInFrames={storyDurationInFrames(6)}
+        fps={STORY_FPS}
         width={1080}
         height={1920}
-        defaultProps={{
-          baslik: 'Örnek Başlık',
-          fiyat: '100,000 TL',
-          konum: 'İstanbul',
-          image1: '',
-          image2: '',
-          image3: '',
-          image4: '',
-          image5: '',
-          image6: '',
-          agentName: '',
-          agentPhone: '',
-          agentLogo: '',
-          imageOrientations: [],
-        } as StoryProps}
+        defaultProps={sampleStory}
+        calculateMetadata={({ props }) => ({
+          durationInFrames: storyDurationInFrames(props.images.filter(Boolean).length),
+        })}
       />
     </>
   );

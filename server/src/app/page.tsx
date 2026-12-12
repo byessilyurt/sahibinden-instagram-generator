@@ -2,21 +2,29 @@
 
 import { useState } from 'react';
 
+// Solid-color test images, alternating landscape/portrait to exercise blur-fill
+function makeTestImages(): string[] {
+  const colors = ['#dc2626', '#16a34a', '#2563eb', '#ca8a04', '#9333ea', '#0891b2'];
+  return colors.map((color, i) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = i % 2 === 0 ? 1200 : 800;
+    canvas.height = i % 2 === 0 ? 800 : 1200;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 160px sans-serif';
+    ctx.fillText(String(i + 1), 60, 220);
+    return canvas.toDataURL('image/jpeg', 0.9);
+  });
+}
+
 export default function Home() {
   const [loading, setLoading] = useState(false);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
   const [status, setStatus] = useState<string>('');
 
-  // Sample test images (colored squares for testing)
-  const testImages = [
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOxAAADsQBlSsOGwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAFKSURBVHic7dExDoAgEADB8/9/hhdQWlCssGYmsbPYS8gBAAAAAAAAAAAAAAC4rOv+AHbZ+gNg3dr7A2DdaYQwTmsjhHFaGyGMU3shRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRIhQQogQQoQQIoQIIUIIEUKIECKEECFCCBFCiBBChBAhQggRQoQQIoQQIUIIEUKEECKECCFECBFCiBBChBAihAghQggRQogQQoQQIoQIIUQIEUKIEEKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIEEKIECKEECFECCFCiBBChBAihAghQggRQoQQIoQIIUQIEUKIECKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIECKEMIIAAAD+w3YCPwAAAABJRU5ErkJggg==',
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOxAAADsQBlSsOGwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAFHSURBVHic7dGxDcAgEADB8/+/hQvQIEJKNxNFXOZzAwAAAAAAAAAAAAAAAAC4rNv+AHbZ+gNg3dr7A2DdaYQwTmsjhHFaGyGMU3shRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRIhQQogQQoQQIoQIIUIIEUKIECKEECFCCBFCiBBChBAhQggRQoQQIoQQIUIIEUKEECKECCFECBFCiBBChBAihAghQggRQogQQoQQIoQIIUQIEUKIEEKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIEEKIECKEECFECCFCiBBChBAihAghQggRQoQQIoQIIUQIEUKIECKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIECKEMIIAAAC4bNsJ/AAAAABJRU5ErkJggg==',
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOxAAADsQBlSsOGwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAFISURBVHic7dGxDcMwEADB8/+/hQvIILghpJsOIi5zuQEAAAAAAAAAAAAAAAAA3NZtfwC7bP0BsG7t/QGw7jRCGKe1EcI4rY0Qxqm9ECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKEECKECCGECCFCCBFCiBBChBAihAghQggRQogQQoQQIoQIIUQIEUKEECKEECFCCBFCiBBChBAhhAghQggRQogQQoQQIoQIIUQIIUIIEUKIEEKEECKEECGECCFECBFCiBAihAghQggRQogQQoQQIoQIIUQIEUKIEEKEECKEECGECCFCCBFCiBBChBAhhAghQggRQogQQoQQIoQIIUQIIUIIEUKEECKEECGECCFECBFCiBAihBAhRJhAAAAAfGHbCfQAAAAASUVORK5CYII=',
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOxAAADsQBlSsOGwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAFLSURBVHic7dGxDQAgCABB4P+/xgVoLIzWZyaKuJzXAQAAAAAAAAAAAAAAAADc1m1/ALts/QGwbu39AbDuNEIYp7URwjitjRDGqb0QIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQQIoQIIUQIIUIIEUKIECKEECGECCFCCBFCiBBChBAhQggRQoQQIoQQIUIIEUKEECKECCFECBFCiBBChBAihAghQggRQogQQoQQIoQIIUQIEUKIEEKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIEEKIECKEECFECCFCiBBChBAihAghQggRQoQQIoQIIUQIEUKIECKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIECKEMIIAAAD4w3YCPgAAAABJRU5ErkJggg==',
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOxAAADsQBlSsOGwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAFMSURBVHic7dExDsAgDARB8/8/QwkNJVhJvJOoHIstwAAAAAAAAAAAAAAAAAAAbuu2PwBetv4A8LH2/gDwcRohjNPaCGGc1kYI49ReCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFCCBFChBAihAghRAghQogQQoQQIoQIIUQIIUIIEUKIECKEECFCCBFCiBBChBAhhAghQggRQogQQoQQIoQIIUQIIUIIEUKIEEKEECKEECGECCFECBFCiBAihAghQggRQogQQoQQIoQIIUQIEUKIEEKEECKEECGECCFCCBFCiBBChBAhhAghQggRQogQQoQQIoQIIUQIIUIIEUKEECKEECGECCFECBFCiBAihAghQggRQogQQoQQIoQwggAAAD/YdgI8AAAAAElFTkSuQmCC',
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOxAAADsQBlSsOGwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAFJSURBVHic7dGxDcAgEADB8/+/hQ/QIEJKNxNFXOZzAwAAAAAAAAAAAAAAAAC4rOv+AHbZ+gNg3dr7A2DdaYQwTmsjhHFaGyGMU3shRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRAghRIhQQogQQoQQIoQIIUIIEUKIECKEECFCCBFCiBBChBAhQggRQoQQIoQQIUIIEUKEECKECCFECBFCiBBChBAihAghQggRQogQQoQQIoQIIUQIEUKIEEKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIEEKIECKEECFECCFCiBBChBAihAghQggRQoQQIoQIIUQIEUKIECKEECGECCFECBFCiBAihBAhRAghQoQQIoQIIUQIEUKIECKEMIIAAAD+w3YCPwAAAABJRU5ErkJggg=='
-  ];
 
   const handleGenerateImage = async () => {
     setLoading(true);
@@ -29,7 +37,7 @@ export default function Home() {
         baslik: 'Satilik Daire - Merkezi Konumda 3+1',
         fiyat: '2.500.000 TL',
         konum: 'Istanbul, Kadikoy',
-        images: [testImages[0]]
+        images: makeTestImages().slice(0, 1)
       };
 
       const response = await fetch('/api/generate', {
@@ -59,9 +67,10 @@ export default function Home() {
     setLoading(true);
     setMediaUrl(null);
     setMediaType('video');
-    setStatus('Generating video... This may take 30-60 seconds.');
+    setStatus('Generating video... This may take 30-90 seconds.');
 
     try {
+      const testImages = makeTestImages();
       const testData = {
         baslik: 'Satilik Daire - Merkezi Konumda 3+1',
         fiyat: '2.500.000 TL',

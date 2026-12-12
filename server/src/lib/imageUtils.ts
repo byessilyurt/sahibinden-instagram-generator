@@ -1,182 +1,118 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
+import sharp from 'sharp';
 
-/**
- * Base64 string'i geçici bir dosyaya kaydeder ve HTTP URL'ini döndürür
- * @param base64String - Base64 formatındaki resim (data:image/jpeg;base64,... veya sadece base64 string)
- * @param tempDir - Geçici dosyaların kaydedileceği klasör (public klasörü altında)
- * @param publicSubPath - Public klasörü içindeki alt yol (örn: "temp/remotion_xxx")
- * @param baseUrl - Server base URL (örn: "http://localhost:3000")
- * @returns { filePath: string, url: string } - Dosya yolu ve absolute HTTP URL
- */
-export function saveBase64ToFile(
-  base64String: string,
-  tempDir: string,
-  publicSubPath: string,
-  baseUrl: string
-): { filePath: string; url: string } {
-  // Base64 string'den data URL prefix'ini kaldır (varsa)
-  const base64Data = base64String.replace(/^data:image\/\w+;base64,/, '');
+// Outside public/: `next start` only serves files present at build time, and
+// render inputs must not be reachable as static files.
+export const TEMP_ROOT = path.join(os.tmpdir(), 'sahibinden-render');
+export const TEMP_DIR_PATTERN = /^remotion_temp_[a-f0-9]{16}$/;
+export const TEMP_FILE_PATTERN = /^[a-z0-9-]+\.jpg$/;
 
-  // Validation: Base64 string'in geçerli olduğunu kontrol et
-  if (!base64Data || base64Data.length < 100) {
-    throw new Error(`Geçersiz Base64 string (çok kısa: ${base64Data.length} bytes)`);
+const STALE_TEMP_MS = 60 * 60 * 1000;
+const MAX_IMAGE_EDGE = 1920;
+const MAX_LOGO_EDGE = 512;
+
+export type ProcessedImage = { url: string; isLandscape: boolean };
+
+// Chromium inside Remotion can't load file:// URLs, so images go through
+// /api/temp-image on this same server.
+function tempImageUrl(publicSubPath: string, fileName: string): string {
+  const port = process.env.PORT || '3000';
+  return `http://localhost:${port}/api/temp-image/${publicSubPath}/${fileName}`;
+}
+
+function decodeBase64Image(input: string): Buffer {
+  const base64Data = input.replace(/^data:image\/[\w.+-]+;base64,/, '');
+  const buffer = Buffer.from(base64Data, 'base64');
+  if (buffer.length < 64) {
+    throw new Error(`decoded image too small (${buffer.length} bytes)`);
   }
-
-  // Dosya formatını tespit et (data URL'den)
-  let extension = 'jpg';
-  const matches = base64String.match(/^data:image\/(\w+);base64,/);
-  if (matches && matches[1]) {
-    extension = matches[1] === 'jpeg' ? 'jpg' : matches[1];
-  }
-
-  // Benzersiz dosya adı oluştur
-  const uniqueId = crypto.randomBytes(8).toString('hex');
-  const fileName = `img-${uniqueId}.${extension}`;
-  const filePath = path.join(tempDir, fileName);
-
-  // Base64'ü buffer'a çevir ve dosyaya yaz
-  try {
-    const buffer = Buffer.from(base64Data, 'base64');
-
-    // Validation: Buffer'ın resim gibi göründüğünü kontrol et
-    if (buffer.length < 1000) {
-      throw new Error(`Decode edilen buffer çok küçük: ${buffer.length} bytes`);
-    }
-
-    console.log(`  ✓ ${fileName}: ${(buffer.length / 1024).toFixed(2)} KB`);
-    fs.writeFileSync(filePath, buffer);
-  } catch (err) {
-    throw new Error(`Base64 decode hatası: ${err instanceof Error ? err.message : 'Unknown error'}`);
-  }
-
-  // Absolute HTTP URL oluştur (Remotion browser context için)
-  const url = `${baseUrl}/${publicSubPath}/${fileName}`;
-
-  return { filePath, url };
+  return buffer;
 }
 
 /**
- * Birden fazla base64 string'i dosyalara çevirir ve HTTP URL'lerini döndürür
- * @param base64Images - Base64 formatındaki resimler dizisi
- * @param tempDir - Geçici dosyaların kaydedileceği klasör (public klasörü altında)
- * @param publicSubPath - Public klasörü içindeki alt yol
- * @param baseUrl - Server base URL (örn: "http://localhost:3000")
- * @returns { filePaths: string[], urls: string[] } - Dosya yolları ve absolute HTTP URL'leri
+ * Decodes, auto-rotates (EXIF), downsizes and re-encodes as JPEG. Re-encoding
+ * also rejects anything that is not a real image.
  */
-export function saveBase64ImagesToFiles(
-  base64Images: string[],
-  tempDir: string,
-  publicSubPath: string,
-  baseUrl: string
-): { filePaths: string[]; urls: string[]; errors: string[] } {
-  // Temp klasörü yoksa oluştur
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
+async function normalizeImage(input: string, maxEdge: number): Promise<{ buffer: Buffer; isLandscape: boolean }> {
+  const { data, info } = await sharp(decodeBase64Image(input), { limitInputPixels: 50_000_000 })
+    .rotate()
+    .resize(maxEdge, maxEdge, { fit: 'inside', withoutEnlargement: true })
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality: 88 })
+    .toBuffer({ resolveWithObject: true });
+  return { buffer: data, isLandscape: info.width > info.height };
+}
 
-  const results: Array<{ filePath: string; url: string } | null> = [];
+async function writeImage(buffer: Buffer, tempDir: string, publicSubPath: string, prefix: string): Promise<string> {
+  const fileName = `${prefix}-${crypto.randomBytes(8).toString('hex')}.jpg`;
+  await fs.promises.writeFile(path.join(tempDir, fileName), buffer);
+  return tempImageUrl(publicSubPath, fileName);
+}
+
+/** Saves valid images; invalid ones are skipped and reported in `errors`. */
+export async function processImages(
+  images: string[],
+  tempDir: string,
+  publicSubPath: string
+): Promise<{ images: ProcessedImage[]; errors: string[] }> {
+  const processed: ProcessedImage[] = [];
   const errors: string[] = [];
 
-  // Her bir base64 string'i dosyaya çevir (hatalı olanları skip et)
-  base64Images.forEach((base64, index) => {
+  for (let i = 0; i < images.length; i++) {
     try {
-      const result = saveBase64ToFile(base64, tempDir, publicSubPath, baseUrl);
-      results.push(result);
+      const { buffer, isLandscape } = await normalizeImage(images[i], MAX_IMAGE_EDGE);
+      const url = await writeImage(buffer, tempDir, publicSubPath, `img-${i + 1}`);
+      processed.push({ url, isLandscape });
     } catch (err) {
-      const errorMsg = `Resim ${index + 1}: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`;
-      console.error(`  ✗ ${errorMsg}`);
-      errors.push(errorMsg);
-      results.push(null);
+      errors.push(`Image ${i + 1}: ${err instanceof Error ? err.message : 'unknown error'}`);
     }
-  });
-
-  // Null olmayan sonuçları filtrele
-  const validResults = results.filter((r): r is { filePath: string; url: string } => r !== null);
-
-  if (validResults.length === 0) {
-    throw new Error('Hiçbir resim başarıyla işlenemedi! Tüm resimler corrupt olabilir.');
   }
 
-  console.log(`✅ ${validResults.length}/${base64Images.length} resim başarıyla işlendi`);
-  if (errors.length > 0) {
-    console.warn(`⚠️  ${errors.length} resim hatalı (atlandı)`);
-  }
-
-  return {
-    filePaths: validResults.map(r => r.filePath),
-    urls: validResults.map(r => r.url),
-    errors,
-  };
+  return { images: processed, errors };
 }
 
-/**
- * Belirtilen klasördeki tüm dosyaları siler
- * @param dirPath - Silinecek klasör yolu
- */
-export function cleanupTempFiles(dirPath: string): void {
-  if (!fs.existsSync(dirPath)) {
-    return;
-  }
-
+/** Returns '' when the logo is missing or invalid: the logo is optional. */
+export async function processLogo(logo: string | undefined, tempDir: string, publicSubPath: string): Promise<string> {
+  if (!logo) return '';
   try {
-    const files = fs.readdirSync(dirPath);
+    const { buffer } = await normalizeImage(logo, MAX_LOGO_EDGE);
+    return await writeImage(buffer, tempDir, publicSubPath, 'agent-logo');
+  } catch (err) {
+    console.warn('Agent logo skipped:', err instanceof Error ? err.message : err);
+    return '';
+  }
+}
 
-    for (const file of files) {
-      const filePath = path.join(dirPath, file);
-      const stat = fs.statSync(filePath);
-
-      if (stat.isFile()) {
-        fs.unlinkSync(filePath);
-      }
-    }
-
-    // Klasörü de sil (boşsa)
-    try {
-      fs.rmdirSync(dirPath);
-    } catch (err) {
-      // Klasör boş değilse veya silinememişse sessizce devam et
-    }
+export function cleanupTempFiles(dirPath: string): void {
+  try {
+    fs.rmSync(dirPath, { recursive: true, force: true });
   } catch (error) {
-    console.error('Temp dosyalar silinirken hata:', error);
+    console.error('Temp cleanup failed:', error);
   }
 }
 
-/**
- * Belirli dosya yollarını siler
- * @param filePaths - Silinecek dosya yolları dizisi
- */
-export function cleanupFiles(filePaths: string[]): void {
-  for (const filePath of filePaths) {
-    try {
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+// Leftovers from renders killed mid-way (crash, timeout, redeploy).
+function sweepStaleTempDirs(): void {
+  try {
+    const cutoff = Date.now() - STALE_TEMP_MS;
+    for (const name of fs.readdirSync(TEMP_ROOT)) {
+      const dir = path.join(TEMP_ROOT, name);
+      if (TEMP_DIR_PATTERN.test(name) && fs.statSync(dir).mtimeMs < cutoff) {
+        cleanupTempFiles(dir);
       }
-    } catch (error) {
-      console.error(`Dosya silinemedi (${filePath}):`, error);
     }
+  } catch {
+    // Root may not exist yet.
   }
 }
 
-/**
- * Public klasörü altında geçici bir klasör oluşturur
- * @param publicDir - Public klasörünün tam yolu
- * @returns { tempDir: string, publicSubPath: string } - Fiziksel klasör yolu ve URL için alt yol
- */
-export function createTempDir(publicDir: string): { tempDir: string; publicSubPath: string } {
-  const uniqueId = crypto.randomBytes(8).toString('hex');
-  const folderName = `remotion_temp_${uniqueId}`;
-
-  // Public klasörü altında temp klasör oluştur
-  const tempDir = path.join(publicDir, folderName);
-
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
-
-  // HTTP URL için kullanılacak yol (public klasörüne göre relative)
-  const publicSubPath = folderName;
-
+export function createTempDir(): { tempDir: string; publicSubPath: string } {
+  sweepStaleTempDirs();
+  const publicSubPath = `remotion_temp_${crypto.randomBytes(8).toString('hex')}`;
+  const tempDir = path.join(TEMP_ROOT, publicSubPath);
+  fs.mkdirSync(tempDir, { recursive: true });
   return { tempDir, publicSubPath };
 }
