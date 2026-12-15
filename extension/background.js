@@ -1,7 +1,7 @@
 // Sahibinden Instagram Generator - Background Service Worker
 
 const CONFIG = {
-  SERVER_URL: 'https://sahibinden-instagram-generator-production.up.railway.app',
+  SERVER_URL: 'https://careful-cyan-goldfish-53.hostingersite.com',
   REQUEST_TIMEOUT_MS: 5 * 60 * 1000,
   JOB_RETENTION_MS: 5 * 60 * 1000
 };

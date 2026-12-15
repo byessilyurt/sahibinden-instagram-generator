@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sahibinden Instagram Generator",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Generate Instagram posts and stories from sahibinden.com listings",
   "permissions": [
     "activeTab",
@@ -13,7 +13,7 @@
   ],
   "host_permissions": [
     "https://www.sahibinden.com/*",
-    "https://sahibinden-instagram-generator-production.up.railway.app/*"
+    "https://careful-cyan-goldfish-53.hostingersite.com/*"
   ],
   "background": {
     "service_worker": "background.js"
