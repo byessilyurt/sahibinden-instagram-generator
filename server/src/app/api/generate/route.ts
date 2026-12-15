@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     const serveUrl = getBundleLocation();
 
     const buffer = await withRenderSlot(async () => {
-      const temp = createTempDir();
+      const temp = createTempDir(serveUrl);
       tempDir = temp.tempDir;
 
       const { images, errors } = await processImages([input.images[0]], temp.tempDir, temp.publicSubPath);

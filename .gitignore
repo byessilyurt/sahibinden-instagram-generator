@@ -9,7 +9,7 @@ dist/
 build/
 
 # Remotion temp files
-server/public/remotion_temp_*/
+server/remotion-bundle/
 server/tmp/
 
 # Environment
@@ -31,8 +31,6 @@ npm-debug.log*
 # TypeScript
 *.tsbuildinfo
 
-# Bundle location (regenerated)
-server/public/bundle-location.json
 
 # Packaged extension for the Chrome Web Store
 extension.zip

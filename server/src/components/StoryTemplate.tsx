@@ -1,5 +1,6 @@
 import React from 'react';
 import { AbsoluteFill, Img, useCurrentFrame, interpolate } from 'remotion';
+import { assetSrc } from './assetSrc';
 
 export type StoryProps = {
   baslik: string;
@@ -39,7 +40,7 @@ const ImageLayer: React.FC<{
         {/* Blurred background - same image scaled to cover */}
         <AbsoluteFill style={{ overflow: 'hidden' }}>
           <Img
-            src={src}
+            src={assetSrc(src)}
             style={{
               width: '100%',
               height: '100%',
@@ -66,7 +67,7 @@ const ImageLayer: React.FC<{
           }}
         >
           <Img
-            src={src}
+            src={assetSrc(src)}
             style={{
               maxWidth: '95%',
               maxHeight: '100%',
@@ -84,7 +85,7 @@ const ImageLayer: React.FC<{
   return (
     <AbsoluteFill style={{ opacity, zIndex }}>
       <Img
-        src={src}
+        src={assetSrc(src)}
         style={{
           width: '100%',
           height: '100%',
@@ -205,7 +206,7 @@ export const StoryTemplate: React.FC<StoryProps> = ({
             }}
           >
             <Img
-              src={agentLogo}
+              src={assetSrc(agentLogo)}
               style={{
                 width: '100%',
                 height: '100%',
@@ -372,7 +373,7 @@ export const StoryTemplate: React.FC<StoryProps> = ({
               }}
             >
               <Img
-                src={agentLogo}
+                src={assetSrc(agentLogo)}
                 style={{
                   width: '100%',
                   height: '100%',

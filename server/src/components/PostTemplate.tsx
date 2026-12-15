@@ -1,11 +1,12 @@
 import React from 'react';
 import { AbsoluteFill, Img } from 'remotion';
+import { assetSrc } from './assetSrc';
 
 export type PostProps = {
   baslik: string;
   fiyat: string;
   konum: string;
-  image1: string; // HTTP URL served by /api/temp-image
+  image1: string; // staticFile() path or URL
   agentName?: string;
   agentLogo?: string;
 };
@@ -16,7 +17,7 @@ export const PostTemplate: React.FC<PostProps> = ({ baslik, fiyat, konum, image1
 
       {/* Background image */}
       <AbsoluteFill>
-        <Img src={image1} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        <Img src={assetSrc(image1)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       </AbsoluteFill>
 
       {/* Gradient so the text stays readable */}
@@ -91,7 +92,7 @@ export const PostTemplate: React.FC<PostProps> = ({ baslik, fiyat, konum, image1
           boxShadow: '0 6px 16px rgba(0,0,0,0.25)'
         }}>
           {agentLogo && (
-            <Img src={agentLogo} style={{ width: 60, height: 60, borderRadius: 30, objectFit: 'cover' }} />
+            <Img src={assetSrc(agentLogo)} style={{ width: 60, height: 60, borderRadius: 30, objectFit: 'cover' }} />
           )}
           {agentName && (
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{agentName}</span>

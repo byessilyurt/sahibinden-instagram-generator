@@ -15,10 +15,14 @@ export class HttpError extends Error {
 }
 
 // The extension's service worker has host permission and is exempt from CORS;
-// these headers only let extension pages call in, not arbitrary websites.
+// these headers only let the published extension's pages call in.
+const ALLOWED_ORIGINS = (process.env.ALLOWED_EXTENSION_IDS || 'hkemdnmobiidpncphhgngafamkpcmhge')
+  .split(',')
+  .map((id) => `chrome-extension://${id.trim()}`);
+
 export function corsHeaders(req: NextRequest): Record<string, string> {
   const origin = req.headers.get('origin') || '';
-  if (!origin.startsWith('chrome-extension://')) return {};
+  if (!ALLOWED_ORIGINS.includes(origin)) return {};
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -45,20 +49,14 @@ export function errorResponse(req: NextRequest, error: unknown, fallback: string
   );
 }
 
-let cachedBundleLocation: string | null = null;
-
+// Built by scripts/bundle-remotion.mjs into the app folder (not /tmp), so it
+// survives hosts whose build and runtime machines differ.
 export function getBundleLocation(): string {
-  if (cachedBundleLocation) return cachedBundleLocation;
-  const infoPath = path.join(/* turbopackIgnore: true */ process.cwd(), 'public', 'bundle-location.json');
-  if (!fs.existsSync(infoPath)) {
-    throw new Error('Remotion bundle not found. Run: node scripts/bundle-remotion.mjs');
+  const dir = process.env.REMOTION_BUNDLE_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), 'remotion-bundle');
+  if (!fs.existsSync(path.join(dir, 'index.html'))) {
+    throw new Error(`Remotion bundle not found at ${dir}. Run: node scripts/bundle-remotion.mjs`);
   }
-  const { bundleLocation } = JSON.parse(fs.readFileSync(infoPath, 'utf-8'));
-  if (!bundleLocation || !fs.existsSync(bundleLocation)) {
-    throw new Error(`Remotion bundle missing at ${bundleLocation}. Re-run the bundle script.`);
-  }
-  cachedBundleLocation = bundleLocation as string;
-  return cachedBundleLocation;
+  return dir;
 }
 
 export type ListingInput = {

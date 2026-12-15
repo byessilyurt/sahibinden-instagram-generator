@@ -26,7 +26,7 @@ Needs Node 20.9+.
 ```bash
 cd server
 npm install
-node scripts/bundle-remotion.mjs
+node scripts/bundle-remotion.mjs   # also part of npm run build
 npm run dev
 ```
 

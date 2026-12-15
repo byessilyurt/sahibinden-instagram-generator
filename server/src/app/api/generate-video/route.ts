@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const serveUrl = getBundleLocation();
 
     const videoBuffer = await withRenderSlot(async () => {
-      const temp = createTempDir();
+      const temp = createTempDir(serveUrl);
       tempDir = temp.tempDir;
 
       const { images, errors } = await processImages(input.images, temp.tempDir, temp.publicSubPath);

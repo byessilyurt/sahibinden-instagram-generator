@@ -36,10 +36,7 @@ RUN npm ci --legacy-peer-deps
 # Copy server source code
 COPY server/ .
 
-# Bundle Remotion (required before build)
-RUN node scripts/bundle-remotion.mjs
-
-# Build Next.js
+# Bundle Remotion + build Next.js
 RUN npm run build
 
 # Expose port

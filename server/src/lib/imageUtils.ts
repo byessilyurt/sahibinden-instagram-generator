@@ -1,27 +1,20 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import sharp from 'sharp';
 
-// Outside public/: `next start` only serves files present at build time, and
-// render inputs must not be reachable as static files.
-export const TEMP_ROOT = path.join(os.tmpdir(), 'sahibinden-render');
-export const TEMP_DIR_PATTERN = /^remotion_temp_[a-f0-9]{16}$/;
-export const TEMP_FILE_PATTERN = /^[a-z0-9-]+\.jpg$/;
+// Render inputs live in the Remotion bundle's public/ folder. Remotion's own
+// file server reads it from disk per request, so templates load them with
+// staticFile() and no route on this Next server (or its port) is involved.
+const TEMP_SUBDIR = 'render_tmp';
+const TEMP_DIR_PATTERN = /^[a-f0-9]{16}$/;
 
 const STALE_TEMP_MS = 60 * 60 * 1000;
 const MAX_IMAGE_EDGE = 1920;
 const MAX_LOGO_EDGE = 512;
 
+// `url` is a path for staticFile(), relative to the bundle's public/ folder.
 export type ProcessedImage = { url: string; isLandscape: boolean };
-
-// Chromium inside Remotion can't load file:// URLs, so images go through
-// /api/temp-image on this same server.
-function tempImageUrl(publicSubPath: string, fileName: string): string {
-  const port = process.env.PORT || '3000';
-  return `http://localhost:${port}/api/temp-image/${publicSubPath}/${fileName}`;
-}
 
 function decodeBase64Image(input: string): Buffer {
   const base64Data = input.replace(/^data:image\/[\w.+-]+;base64,/, '');
@@ -49,7 +42,7 @@ async function normalizeImage(input: string, maxEdge: number): Promise<{ buffer:
 async function writeImage(buffer: Buffer, tempDir: string, publicSubPath: string, prefix: string): Promise<string> {
   const fileName = `${prefix}-${crypto.randomBytes(8).toString('hex')}.jpg`;
   await fs.promises.writeFile(path.join(tempDir, fileName), buffer);
-  return tempImageUrl(publicSubPath, fileName);
+  return `${publicSubPath}/${fileName}`;
 }
 
 /** Saves valid images; invalid ones are skipped and reported in `errors`. */
@@ -95,11 +88,11 @@ export function cleanupTempFiles(dirPath: string): void {
 }
 
 // Leftovers from renders killed mid-way (crash, timeout, redeploy).
-function sweepStaleTempDirs(): void {
+function sweepStaleTempDirs(tempRoot: string): void {
   try {
     const cutoff = Date.now() - STALE_TEMP_MS;
-    for (const name of fs.readdirSync(TEMP_ROOT)) {
-      const dir = path.join(TEMP_ROOT, name);
+    for (const name of fs.readdirSync(tempRoot)) {
+      const dir = path.join(tempRoot, name);
       if (TEMP_DIR_PATTERN.test(name) && fs.statSync(dir).mtimeMs < cutoff) {
         cleanupTempFiles(dir);
       }
@@ -109,10 +102,12 @@ function sweepStaleTempDirs(): void {
   }
 }
 
-export function createTempDir(): { tempDir: string; publicSubPath: string } {
-  sweepStaleTempDirs();
-  const publicSubPath = `remotion_temp_${crypto.randomBytes(8).toString('hex')}`;
-  const tempDir = path.join(TEMP_ROOT, publicSubPath);
+export function createTempDir(bundleDir: string): { tempDir: string; publicSubPath: string } {
+  const tempRoot = path.join(bundleDir, 'public', TEMP_SUBDIR);
+  sweepStaleTempDirs(tempRoot);
+  const id = crypto.randomBytes(8).toString('hex');
+  const publicSubPath = `${TEMP_SUBDIR}/${id}`;
+  const tempDir = path.join(tempRoot, id);
   fs.mkdirSync(tempDir, { recursive: true });
   return { tempDir, publicSubPath };
 }
