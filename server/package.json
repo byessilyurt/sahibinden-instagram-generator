@@ -1,6 +1,6 @@
 {
   "name": "sahibinden-medya",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,23 +9,16 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@remotion/bundler": "^4.0.549",
-    "@remotion/cli": "^4.0.549",
-    "@remotion/renderer": "^4.0.549",
     "next": "^16.5.1",
     "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "remotion": "^4.0.549",
-    "sharp": "^0.35.6"
+    "react-dom": "19.2.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^16.5.1",
-    "tailwindcss": "^4",
     "typescript": "^5"
   }
 }

@@ -1,67 +1,33 @@
-// Sahibinden Instagram Generator - Background Service Worker
+// Sahibinden Instagram Generator - background service worker.
+// Owns scraped listing data per tab and the render queue; rendering itself runs
+// in the offscreen document (offscreen.js), entirely on this computer.
 
-const CONFIG = {
-  SERVER_URL: 'https://sahibinden-instagram-generator-production.up.railway.app',
-  REQUEST_TIMEOUT_MS: 5 * 60 * 1000,
-  JOB_RETENTION_MS: 5 * 60 * 1000
-};
+const JOB_RETENTION_MS = 10 * 60 * 1000;
+const OFFSCREEN_URL = 'offscreen.html';
 
-const JOB_TYPES = {
-  image: {
-    endpoint: '/api/generate',
-    filePrefix: 'sahibinden_post',
-    extension: 'jpg',
-    doneTitle: 'Resim Hazir!',
-    doneMessage: 'Instagram Post indirildi.',
-    failPrefix: 'Resim olusturulamadi',
-    body: (d) => ({
-      baslik: d.baslik,
-      fiyat: d.fiyat,
-      konum: d.konum,
-      images: d.images.slice(0, 1),
-      agentName: d.agentName,
-      agentLogo: d.agentLogo
-    })
-  },
-  video: {
-    endpoint: '/api/generate-video',
-    filePrefix: 'sahibinden_story',
-    extension: 'mp4',
-    doneTitle: 'Video Hazir!',
-    doneMessage: 'Instagram Story indirildi.',
-    failPrefix: 'Video olusturulamadi',
-    body: (d) => ({
-      baslik: d.baslik,
-      fiyat: d.fiyat,
-      konum: d.konum,
-      images: d.images,
-      agentName: d.agentName,
-      agentPhone: d.agentPhone,
-      agentLogo: d.agentLogo
-    })
-  }
-};
-
-// Scraped data per tab (cleared when the tab closes or navigates)
 const tabData = new Map();
-
-// Generation jobs, independent of tab navigation
-const activeJobs = new Map();
-
-let jobIdCounter = 0;
+const jobs = new Map();
+const queue = [];
+let current = null;
+let jobCounter = 0;
 let keepAliveTimer = null;
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  const handler = messageHandlers[message.type];
+  if (message.target === 'offscreen') return false;
+  if (message.target === 'background') {
+    handleRenderEvent(message);
+    return false;
+  }
+  const handler = handlers[message.type];
   if (!handler) return false;
   Promise.resolve()
     .then(() => handler(message, sender))
     .then(sendResponse)
     .catch((err) => sendResponse({ error: err.message }));
-  return true; // async response
+  return true;
 });
 
-const messageHandlers = {
+const handlers = {
   STORE_DATA: ({ tabId, data }) => {
     tabData.set(tabId, data);
     return { success: true };
@@ -69,106 +35,133 @@ const messageHandlers = {
 
   GET_DATA: ({ tabId }) => ({ data: tabData.get(tabId) || null }),
 
-  // This tab's jobs, plus any job still generating (renders run one at a time server-side)
-  GET_STATUS: ({ tabId }) => {
-    const jobs = [];
-    for (const [jobId, job] of activeJobs) {
-      if (job.tabId === tabId || job.status === 'generating') {
-        jobs.push({ jobId, tabId: job.tabId, type: job.type, status: job.status, error: job.error, startedAt: job.startedAt, finishedAt: job.finishedAt });
-      }
-    }
-    jobs.sort((a, b) => a.startedAt - b.startedAt);
-    return { jobs };
+  GET_STATUS: ({ tabId }) => ({
+    jobs: [...jobs.values()]
+      .filter((j) => j.tabId === tabId || j.status === 'queued' || j.status === 'rendering')
+      .map(({ raw, ...job }) => job)
+      .sort((a, b) => a.createdAt - b.createdAt),
+  }),
+
+  GENERATE: ({ tabId, kind, options }) => {
+    const raw = tabData.get(tabId);
+    if (!raw) throw new Error('İlan verisi bulunamadı. Sayfayı yenileyin.');
+    if (kind !== 'post' && kind !== 'story') throw new Error('Bilinmeyen tür');
+    const job = {
+      id: `job_${Date.now()}_${++jobCounter}`,
+      tabId, kind, options, raw,
+      status: 'queued', progress: 0, createdAt: Date.now(),
+      fileBase: fileBase(raw),
+    };
+    jobs.set(job.id, job);
+    queue.push(job);
+    pump();
+    return { jobId: job.id };
   },
 
-  GENERATE_IMAGE: ({ tabId, data }) => startJob('image', tabId, data),
-  GENERATE_VIDEO: ({ tabId, data }) => startJob('video', tabId, data)
+  SHOW_DOWNLOAD: ({ downloadId }) => {
+    chrome.downloads.show(downloadId);
+    return { ok: true };
+  },
 };
 
-function startJob(type, tabId, data) {
-  if (!data || !Array.isArray(data.images) || data.images.length === 0) {
-    throw new Error('Ilan verisi eksik. Sayfayi yenileyin.');
-  }
-  for (const [jobId, job] of activeJobs) {
-    if (job.tabId === tabId && job.type === type && job.status === 'generating') {
-      return { jobId, status: 'already_running' };
-    }
-  }
+function fileBase(raw) {
+  const no = raw?.details?.listingNo;
+  return `sahibinden_${no || Date.now()}`;
+}
 
-  const jobId = `job_${Date.now()}_${++jobIdCounter}`;
-  const job = { tabId, type, data: { ...data }, status: 'generating', startedAt: Date.now() };
-  activeJobs.set(jobId, job);
-  updateKeepAlive();
-
-  runJob(job).finally(() => {
-    job.finishedAt = Date.now();
-    delete job.data; // free base64 images
-    updateKeepAlive();
+async function ensureOffscreen() {
+  const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  if (contexts.length > 0) return;
+  await chrome.offscreen.createDocument({
+    url: OFFSCREEN_URL,
+    reasons: ['BLOBS'],
+    justification: 'Render listing posts and story videos into image and video files',
   });
-
-  return { jobId, status: 'started' };
 }
 
-async function runJob(job) {
-  const spec = JOB_TYPES[job.type];
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), CONFIG.REQUEST_TIMEOUT_MS);
-
+async function pump() {
+  if (current || queue.length === 0) return;
+  current = queue.shift();
+  current.status = 'rendering';
+  updateKeepAlive();
   try {
-    const response = await fetch(`${CONFIG.SERVER_URL}${spec.endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(spec.body(job.data)),
-      signal: controller.signal
+    await ensureOffscreen();
+    await chrome.runtime.sendMessage({
+      target: 'offscreen',
+      type: 'RENDER',
+      jobId: current.id,
+      kind: current.kind,
+      raw: current.raw,
+      options: current.options,
     });
+  } catch (err) {
+    finish(current, 'error', err.message);
+  }
+}
 
-    if (!response.ok) {
-      throw new Error(await readServerError(response));
+async function handleRenderEvent(message) {
+  const job = jobs.get(message.jobId);
+  if (!job) return;
+
+  if (message.type === 'RENDER_PROGRESS') {
+    job.progress = message.progress;
+    return;
+  }
+  if (message.type === 'RENDER_ERROR') {
+    finish(job, 'error', message.error);
+    return;
+  }
+  if (message.type === 'RENDER_DONE') {
+    const ext = job.kind === 'post' ? 'jpg' : 'mp4';
+    try {
+      job.downloadId = await chrome.downloads.download({
+        url: message.url,
+        filename: `Sahibinden/${job.fileBase}_${job.kind}.${ext}`,
+        conflictAction: 'uniquify',
+        saveAs: false,
+      });
+      finish(job, 'completed');
+    } catch (err) {
+      finish(job, 'error', err.message);
+      revoke(job.id);
     }
-
-    const blob = await response.blob();
-    await downloadBlob(blob, `${spec.filePrefix}_${Date.now()}.${spec.extension}`);
-
-    job.status = 'completed';
-    notify(spec.doneTitle, spec.doneMessage);
-  } catch (error) {
-    job.status = 'error';
-    job.error = error.name === 'AbortError'
-      ? 'Sunucu zamaninda yanit vermedi'
-      : error.message === 'Failed to fetch' ? 'Sunucuya baglanilamadi' : error.message;
-    notify('Hata', `${spec.failPrefix}: ${job.error}`);
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
-// Server may answer with JSON ({error, details}) or a proxy HTML page
-async function readServerError(response) {
-  const text = await response.text().catch(() => '');
-  try {
-    const body = JSON.parse(text);
-    if (body.error) return body.details ? `${body.error} (${body.details})` : body.error;
-  } catch {
-    // not JSON
-  }
-  if (response.status === 503) return 'Sunucu mesgul, biraz sonra tekrar deneyin';
-  if (response.status === 413) return 'Resimler cok buyuk';
-  return `Sunucu hatasi (${response.status})`;
-}
-
-function notify(title, message) {
+function finish(job, status, error) {
+  job.status = status;
+  job.error = error;
+  job.progress = status === 'completed' ? 1 : job.progress;
+  job.finishedAt = Date.now();
+  delete job.raw; // free the base64 photos
+  const label = job.kind === 'post' ? 'Instagram post' : 'Instagram story';
   chrome.notifications.create({
     type: 'basic',
     iconUrl: 'icons/icon128.png',
-    title,
-    message
+    title: status === 'completed' ? `${label} hazır` : 'Oluşturulamadı',
+    message: status === 'completed' ? 'İndirilenler > Sahibinden klasörüne kaydedildi.' : `${label}: ${error}`,
   });
+  if (current === job) current = null;
+  updateKeepAlive();
+  pump();
 }
 
-// MV3 service workers stop after ~30s without extension events, which would
-// kill a pending render request. Any extension API call resets that timer.
+function revoke(jobId) {
+  chrome.runtime.sendMessage({ target: 'offscreen', type: 'REVOKE', jobId }).catch(() => {});
+}
+
+// Free the blob once Chrome has written the file.
+chrome.downloads.onChanged.addListener((delta) => {
+  if (!delta.state || delta.state.current === 'in_progress') return;
+  for (const job of jobs.values()) {
+    if (job.downloadId === delta.id) revoke(job.id);
+  }
+});
+
+// MV3 workers stop after ~30 s without events; a long render must not lose
+// its job state, so ping an extension API while one runs.
 function updateKeepAlive() {
-  const busy = [...activeJobs.values()].some((job) => job.status === 'generating');
+  const busy = current !== null || queue.length > 0;
   if (busy && !keepAliveTimer) {
     keepAliveTimer = setInterval(() => chrome.runtime.getPlatformInfo(() => {}), 20 * 1000);
   } else if (!busy && keepAliveTimer) {
@@ -177,40 +170,16 @@ function updateKeepAlive() {
   }
 }
 
-function downloadBlob(blob, filename) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      chrome.downloads.download({ url: reader.result, filename, saveAs: false }, (downloadId) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-        } else {
-          resolve(downloadId);
-        }
-      });
-    };
-    reader.onerror = () => reject(new Error('Dosya okunamadi'));
-    reader.readAsDataURL(blob);
-  });
-}
+chrome.tabs.onRemoved.addListener((tabId) => tabData.delete(tabId));
 
-chrome.tabs.onRemoved.addListener((tabId) => {
-  tabData.delete(tabId);
-});
-
-// Any URL change may be a different listing: drop cached data so the popup re-scrapes
+// Any URL change may be another listing: drop cached data so the popup re-scrapes.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.url) {
-    tabData.delete(tabId);
-  }
+  if (changeInfo.url) tabData.delete(tabId);
 });
 
-// Drop finished jobs after a while
 setInterval(() => {
-  const cutoff = Date.now() - CONFIG.JOB_RETENTION_MS;
-  for (const [jobId, job] of activeJobs) {
-    if (job.status !== 'generating' && job.finishedAt < cutoff) {
-      activeJobs.delete(jobId);
-    }
+  const cutoff = Date.now() - JOB_RETENTION_MS;
+  for (const [id, job] of jobs) {
+    if (job.finishedAt && job.finishedAt < cutoff) jobs.delete(id);
   }
 }, 60 * 1000);

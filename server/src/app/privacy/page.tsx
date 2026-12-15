@@ -1,92 +1,77 @@
+export const metadata = { title: 'Gizlilik Politikası / Privacy Policy' };
+
 export default function PrivacyPolicy() {
   return (
-    <div style={{
-      maxWidth: '800px',
-      margin: '0 auto',
-      padding: '40px 20px',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      lineHeight: 1.6,
-      color: '#333'
-    }}>
-      <h1 style={{ borderBottom: '2px solid #eee', paddingBottom: '10px' }}>
-        Gizlilik Politikası / Privacy Policy
-      </h1>
-
-      <p style={{ color: '#666', fontSize: '14px' }}>
-        Son güncelleme / Last updated: {new Date().toLocaleDateString('tr-TR')}
-      </p>
+    <main>
+      <h1>Gizlilik Politikası / Privacy Policy</h1>
+      <p className="lead">Son güncelleme / Last updated: 15.12.2026</p>
 
       <h2>Türkçe</h2>
 
-      <h3>Toplanan Veriler</h3>
+      <h3>Okunan veriler</h3>
       <p>
-        Sahibinden Instagram Generator eklentisi, yalnızca kullanıcının aktif olarak
-        görüntülediği sahibinden.com ilan sayfasından aşağıdaki verileri toplar:
+        Sahibinden Instagram Oluşturucu eklentisi, yalnızca siz eklentiyi açtığınızda, o an görüntülediğiniz
+        sahibinden.com ilan sayfasından şunları okur:
       </p>
       <ul>
-        <li>İlan başlığı, fiyatı ve konumu</li>
-        <li>İlan görselleri</li>
-        <li>Emlak danışmanı adı, telefonu ve logosu</li>
+        <li>İlan başlığı, fiyatı, konumu ve ilan bilgileri (emlak tipi, m², oda sayısı, kat, ilan no)</li>
+        <li>İlan fotoğrafları</li>
+        <li>Emlak ofisinin adı, telefonu ve logosu</li>
       </ul>
 
-      <h3>Verilerin Kullanımı</h3>
+      <h3>Verilerin kullanımı</h3>
       <p>
-        Toplanan veriler yalnızca Instagram gönderi ve hikaye görselleri oluşturmak için kullanılır.
-        Veriler sunucuda geçici olarak işlenir ve görsel/video oluşturulduktan sonra
-        <strong> otomatik olarak silinir</strong>.
+        Bu veriler yalnızca Instagram postu ve story videosu oluşturmak için kullanılır. Görsel ve video
+        <strong> tamamen kendi bilgisayarınızda, tarayıcınızın içinde</strong> oluşturulur.
+        <strong> Hiçbir veri bir sunucuya gönderilmez.</strong>
       </p>
 
-      <h3>Veri Saklama</h3>
+      <h3>Saklama</h3>
       <p>
-        <strong>Hiçbir veri kalıcı olarak saklanmaz.</strong> Sunucumuz verileri yalnızca
-        görsel oluşturma süresince (genellikle 1-2 dakika) geçici olarak tutar.
+        İlan verileri yalnızca tarayıcı açıkken bellekte tutulur ve sekme kapanınca silinir. Kalıcı olarak saklanan
+        tek şey seçtiğiniz şablon ve tema tercihleridir (Chrome eşitleme depolaması). Oluşturulan dosyalar
+        İndirilenler klasörünüze kaydedilir.
       </p>
 
-      <h3>Üçüncü Taraflarla Paylaşım</h3>
-      <p>
-        Verileriniz hiçbir üçüncü tarafla paylaşılmaz. Analitik veya izleme araçları kullanılmamaktadır.
-      </p>
+      <h3>Üçüncü taraflar</h3>
+      <p>Verileriniz kimseyle paylaşılmaz. Analitik veya izleme aracı kullanılmaz.</p>
 
-      <hr style={{ margin: '40px 0', border: 'none', borderTop: '1px solid #eee' }} />
+      <hr />
 
       <h2>English</h2>
 
-      <h3>Data Collection</h3>
+      <h3>Data read</h3>
       <p>
-        The Sahibinden Instagram Generator extension collects the following data only from
-        the sahibinden.com listing page that the user is actively viewing:
+        The Sahibinden Instagram Generator extension reads the following, only when you open the extension, and only
+        from the sahibinden.com listing page you are viewing:
       </p>
       <ul>
-        <li>Listing title, price, and location</li>
-        <li>Listing images</li>
-        <li>Real estate agent name, phone, and logo</li>
+        <li>Listing title, price, location and listing details (property type, area, rooms, floor, listing number)</li>
+        <li>Listing photos</li>
+        <li>The agency&apos;s name, phone number and logo</li>
       </ul>
 
-      <h3>Data Usage</h3>
+      <h3>Data use</h3>
       <p>
-        Collected data is used solely to generate Instagram post and story visuals.
-        Data is temporarily processed on our server and <strong>automatically deleted</strong> after
-        the image/video is generated.
+        This data is used only to create an Instagram post and story video. Images and videos are created
+        <strong> entirely on your own computer, inside your browser</strong>.
+        <strong> No data is sent to any server.</strong>
       </p>
 
-      <h3>Data Retention</h3>
+      <h3>Retention</h3>
       <p>
-        <strong>No data is permanently stored.</strong> Our server only holds data temporarily
-        during the visual generation process (typically 1-2 minutes).
+        Listing data is kept in memory only while the browser is open and is cleared when the tab closes. The only
+        thing stored persistently is your chosen template and theme (Chrome sync storage). Generated files are
+        saved to your Downloads folder.
       </p>
 
-      <h3>Third-Party Sharing</h3>
-      <p>
-        Your data is not shared with any third parties. No analytics or tracking tools are used.
-      </p>
+      <h3>Third parties</h3>
+      <p>Your data is not shared with anyone. No analytics or tracking tools are used.</p>
 
-      <hr style={{ margin: '40px 0', border: 'none', borderTop: '1px solid #eee' }} />
+      <hr />
 
       <h3>İletişim / Contact</h3>
-      <p>
-        Sorularınız için / For questions:<br />
-        <a href="mailto:yusuf@yesilyurt.dev" style={{ color: '#0066cc' }}>yusuf@yesilyurt.dev</a>
-      </p>
-    </div>
+      <p><a href="mailto:yusuf@yesilyurt.dev">yusuf@yesilyurt.dev</a></p>
+    </main>
   );
 }

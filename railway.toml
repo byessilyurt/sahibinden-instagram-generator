@@ -1,8 +1,0 @@
-[build]
-builder = "dockerfile"
-dockerfilePath = "server/Dockerfile"
-watchPatterns = ["server/**"]
-
-[deploy]
-restartPolicyType = "on_failure"
-restartPolicyMaxRetries = 3
