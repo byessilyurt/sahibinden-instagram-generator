@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Popup harness</title>
+<!-- Dev only: loads ../popup.html with stubbed chrome.* APIs and sample listing data. -->
+<script type="module">
+import { renderPost, renderStory, resolveTheme } from '../render/index.js';
+import { toRenderData } from '../render/data.js';
+
+function sample(w, h, hue, label) {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, `hsl(${hue} 45% 70%)`); g.addColorStop(1, `hsl(${hue + 40} 40% 35%)`);
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,255,255,0.25)';
+  for (let i = 0; i < 6; i++) x.fillRect((i * w) / 6 + 20, h * 0.35, w / 8, h * 0.4);
+  x.fillStyle = '#fff'; x.font = `bold ${h / 6}px sans-serif`; x.fillText(label, 40, h / 5);
+  return c.toDataURL('image/jpeg', 0.9);
+}
+const raw = {
+  baslik: 'SAHİBİNDEN MODA\'DA DENİZ MANZARALI 3+1 DAİRE',
+  fiyat: '12.750.000 TL', konum: 'İstanbul / Kadıköy / Caferağa Mh.',
+  images: [sample(1600, 1067, 200, '1'), sample(900, 1200, 20, '2'), sample(1600, 1067, 120, '3'), sample(1200, 900, 280, '4'), sample(1600, 1067, 60, '5')],
+  agentName: 'Moda Gayrimenkul', agentPhone: '0532 123 45 67', agentLogo: sample(400, 400, 330, 'M'),
+  details: { type: 'Satılık Daire', rooms: '3+1', area: '135', floor: '4', listingNo: '1234567890' },
+};
+const jobs = [];
+let store = {};
+const handlers = {
+  GET_DATA: () => ({ data: raw }),
+  STORE_DATA: () => ({ success: true }),
+  GET_STATUS: () => ({ jobs: jobs.map((j) => ({ ...j })) }),
+  SHOW_DOWNLOAD: () => ({ ok: true }),
+  GENERATE: ({ kind, options }) => {
+    const job = { id: `job_${jobs.length}`, tabId: 1, kind, status: 'rendering', progress: 0, createdAt: Date.now() };
+    jobs.push(job);
+    const data = toRenderData(raw, options.imageIndexes);
+    const o = { layout: options.layout, theme: resolveTheme(options.themeId, options.customColor) };
+    (kind === 'post' ? renderPost(data, o) : renderStory(data, o, (p) => { job.progress = p; }))
+      .then((blob) => { window.lastBlob = blob; Object.assign(job, { status: 'completed', progress: 1, finishedAt: Date.now(), downloadId: 7 }); })
+      .catch((e) => Object.assign(job, { status: 'error', error: e.message, finishedAt: Date.now() }));
+    return { jobId: job.id };
+  },
+};
+window.chrome = {
+  runtime: { sendMessage: (m, cb) => setTimeout(() => cb(handlers[m.type](m)), 5) },
+  tabs: { query: async () => [{ id: 1, url: 'https://www.sahibinden.com/ilan/test-123/detay' }] },
+  storage: { sync: { get: async () => store, set: async (v) => { store = { ...store, ...v }; } } },
+  scripting: { executeScript: async () => [] },
+};
+window.harnessJobs = jobs;
+const html = await (await fetch('../popup.html')).text();
+const doc = new DOMParser().parseFromString(html, 'text/html');
+document.head.innerHTML = '<base href="../">' + doc.head.innerHTML;
+document.body.innerHTML = doc.body.innerHTML;
+document.body.style.border = '1px solid #ccc';
+document.body.style.width = '380px';
+const s = document.createElement('script');
+s.type = 'module'; s.src = 'popup.js';
+document.body.append(s);
+</script>

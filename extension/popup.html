@@ -1,218 +1,127 @@
 <!DOCTYPE html>
-<html>
+<html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+<meta charset="utf-8">
+<title>Sahibinden Instagram Oluşturucu</title>
+<style>
+  @font-face { font-family: Archivo; font-weight: 500; src: url(fonts/archivo-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family: Archivo; font-weight: 500; src: url(fonts/archivo-latin-ext-500-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+  @font-face { font-family: Archivo; font-weight: 700; src: url(fonts/archivo-latin-700-normal.woff2) format('woff2'); }
+  @font-face { font-family: Archivo; font-weight: 700; src: url(fonts/archivo-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
 
-    body {
-      width: 320px;
-      padding: 20px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      min-height: 400px;
-    }
+  :root {
+    --ink: #0E1A2B; --muted: #5B6B7E; --line: #E3E8EE; --soft: #F3F5F8; --accent: #0E1A2B;
+    --danger: #B42318; --ok: #157F3B;
+  }
+  * { box-sizing: border-box; }
+  body { width: 380px; margin: 0; font: 500 13px/1.4 Archivo, system-ui, sans-serif; color: var(--ink); background: #fff; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .hidden { display: none !important; }
 
-    .container {
-      background: white;
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-    }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  .mark { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  header h1 { font-size: 14px; font-weight: 700; margin: 0; }
+  header p { margin: 0; font-size: 11px; color: var(--muted); }
 
-    .logo {
-      text-align: center;
-      margin-bottom: 20px;
-    }
+  .state { margin: 4px 16px 16px; padding: 14px; border-radius: 10px; background: var(--soft); }
+  .state h2 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+  .state p { margin: 0; color: var(--muted); }
+  .state.error { background: #FEF3F2; }
+  .state.error h2 { color: var(--danger); }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; vertical-align: -3px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
-    .logo h1 {
-      font-size: 18px;
-      color: #1a1a2e;
-      margin-bottom: 4px;
-    }
+  .listing { padding: 0 16px 10px; }
+  .listing .price { font-size: 17px; font-weight: 700; }
+  .listing .title { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .logo p {
-      font-size: 12px;
-      color: #666;
-    }
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; margin: 0 16px; padding: 3px; background: var(--soft); border-radius: 9px; }
+  .segmented button { border: 0; background: none; padding: 7px 0; border-radius: 7px; font-weight: 700; color: var(--muted); }
+  .segmented button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(14,26,43,.12); }
 
-    .status-box {
-      background: #f8f9fa;
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 20px;
-      min-height: 80px;
-    }
+  .preview { margin: 10px 16px 0; height: 300px; border-radius: 10px; background: var(--soft); display: grid; place-items: center; }
+  .preview canvas { max-height: 280px; max-width: 320px; border-radius: 6px; box-shadow: 0 2px 10px rgba(14,26,43,.18); }
 
-    .status-box.error {
-      background: #fff5f5;
-      border: 1px solid #feb2b2;
-    }
+  .field { padding: 12px 16px 0; }
+  .field-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .label { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 6px 10px; font-weight: 700; }
+  .chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
 
-    .status-box.success {
-      background: #f0fff4;
-      border: 1px solid #9ae6b4;
-    }
+  .swatches { display: flex; gap: 8px; align-items: center; }
+  .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); padding: 0; position: relative; }
+  .swatch span { position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-radius: 50%; }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+  .swatch.custom { background: conic-gradient(#e11d48, #f59e0b, #22c55e, #06b6d4, #6366f1, #e11d48); overflow: hidden; }
+  .swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
-    .status-box.loading {
-      background: #fffff0;
-      border: 1px solid #faf089;
-    }
+  .photos { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .photo { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 7px; border: 2px solid transparent; padding: 0; position: relative; background: var(--soft) center/cover; }
+  .photo[aria-pressed="false"] { opacity: .35; }
+  .photo[aria-pressed="true"] { border-color: var(--ink); }
+  .photo i { position: absolute; top: 3px; left: 3px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--ink); color: #fff; font: 700 10px/16px Archivo, sans-serif; font-style: normal; }
+  .photo[aria-pressed="false"] i { display: none; }
 
-    .status-title {
-      font-weight: 600;
-      font-size: 14px;
-      color: #1a1a2e;
-      margin-bottom: 8px;
-    }
-
-    .status-text {
-      font-size: 13px;
-      color: #4a5568;
-      line-height: 1.5;
-    }
-
-    .listing-info {
-      background: #edf2f7;
-      border-radius: 8px;
-      padding: 12px;
-      margin-top: 12px;
-      font-size: 12px;
-    }
-
-    .listing-info .title {
-      font-weight: 600;
-      color: #2d3748;
-      margin-bottom: 4px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .listing-info .price {
-      color: #38a169;
-      font-weight: 700;
-    }
-
-    .listing-info .location {
-      color: #718096;
-      font-size: 11px;
-    }
-
-    .listing-info .images {
-      color: #667eea;
-      font-size: 11px;
-      margin-top: 4px;
-    }
-
-    .buttons {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    button {
-      width: 100%;
-      padding: 14px 20px;
-      border: none;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .btn-image {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-    }
-
-    .btn-image:hover:not(:disabled) {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-    }
-
-    .btn-video {
-      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-      color: white;
-    }
-
-    .btn-video:hover:not(:disabled) {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(245, 87, 108, 0.4);
-    }
-
-    .footer {
-      text-align: center;
-      margin-top: 16px;
-      font-size: 11px;
-      color: #a0aec0;
-    }
-
-    .spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255,255,255,0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .hidden {
-      display: none !important;
-    }
-  </style>
+  .actions { padding: 14px 16px 16px; }
+  .primary { width: 100%; border: 0; border-radius: 9px; background: var(--ink); color: #fff; padding: 12px; font-weight: 700; font-size: 14px; }
+  .primary:disabled { opacity: .55; cursor: default; }
+  .hint { text-align: center; color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .progress { height: 6px; border-radius: 3px; background: var(--soft); margin-top: 10px; overflow: hidden; }
+  .progress div { height: 100%; width: 0; background: var(--ink); transition: width .3s; }
+  .result { margin-top: 10px; font-size: 12px; text-align: center; }
+  .result.ok { color: var(--ok); }
+  .result.err { color: var(--danger); }
+  .link { border: 0; background: none; padding: 0; text-decoration: underline; font-weight: 700; color: var(--ink); }
+</style>
 </head>
 <body>
-  <div class="container">
-    <div class="logo">
-      <h1>Sahibinden Generator</h1>
-      <p>Instagram Post & Story</p>
+  <header>
+    <div class="mark" aria-hidden="true">S</div>
+    <div>
+      <h1>Instagram oluşturucu</h1>
+      <p>Post ve story, doğrudan tarayıcında</p>
+    </div>
+  </header>
+
+  <div id="state" class="state"><h2><span class="spinner"></span>İlan okunuyor</h2><p>Fotoğraflar ve bilgiler alınıyor…</p></div>
+
+  <main id="studio" class="hidden">
+    <div class="listing">
+      <div class="price" id="price"></div>
+      <div class="title" id="title"></div>
     </div>
 
-    <div id="statusBox" class="status-box loading">
-      <div class="status-title" id="statusTitle">Yukleniyor</div>
-      <div class="status-text" id="statusText">Sayfa verileri aliniyor...</div>
-      <div id="listingInfo" class="listing-info hidden">
-        <div class="title" id="listingTitle"></div>
-        <div class="price" id="listingPrice"></div>
-        <div class="location" id="listingLocation"></div>
-        <div class="images" id="listingImages"></div>
-      </div>
+    <div class="segmented" role="group" aria-label="Tür">
+      <button type="button" data-kind="post" aria-pressed="true">Post</button>
+      <button type="button" data-kind="story" aria-pressed="false">Story</button>
     </div>
 
-    <div class="buttons">
-      <button id="imageBtn" class="btn-image" disabled>
-        <span id="imageText">Instagram Post Olustur</span>
-      </button>
+    <div class="preview"><canvas id="preview" width="1080" height="1350"></canvas></div>
 
-      <button id="videoBtn" class="btn-video" disabled>
-        <span id="videoText">Instagram Story Olustur</span>
-      </button>
+    <div class="field">
+      <div class="field-head"><span class="label">Şablon</span></div>
+      <div class="chips" id="layouts"></div>
     </div>
 
-    <div class="footer">
-      Arka planda calisir - pencereyi kapatabilirsiniz
+    <div class="field">
+      <div class="field-head"><span class="label">Tema</span><span class="label" id="themeName"></span></div>
+      <div class="swatches" id="themes"></div>
     </div>
-  </div>
 
-  <script src="popup.js"></script>
+    <div class="field">
+      <div class="field-head"><span class="label">Fotoğraflar</span><span class="label" id="photoCount"></span></div>
+      <div class="photos" id="photos"></div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="generate">Post'u indir</button>
+      <div class="hint" id="hint"></div>
+      <div class="progress hidden" id="progress"><div></div></div>
+      <div class="result hidden" id="result"></div>
+    </div>
+  </main>
+
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Render harness</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #eee; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  figure { margin: 0; } figcaption { font-size: 12px; }
+  canvas { width: 240px; background: #fff; display: block; }
+  #log { font: 12px monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<!-- Dev only (not packaged): renders every layout with sample data. ?theme=<id> -->
+<div class="row" id="posts"></div>
+<div class="row" id="stories"></div>
+<button id="video">Render story video</button>
+<div id="log"></div>
+<script type="module">
+import { prepare, drawPostPreview, drawStoryPreview, renderStory, renderPost, POST_LAYOUTS, STORY_LAYOUTS, resolveTheme } from '../render/index.js';
+
+function sample(w, h, hue, label) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, `hsl(${hue} 45% 70%)`);
+  g.addColorStop(1, `hsl(${hue + 40} 40% 35%)`);
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,255,255,0.25)';
+  for (let i = 0; i < 6; i++) x.fillRect((i * w) / 6 + 20, h * 0.35, w / 8, h * 0.4);
+  x.fillStyle = '#fff'; x.font = `bold ${h / 6}px sans-serif`; x.fillText(label, 40, h / 5);
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+const params = new URLSearchParams(location.search);
+const theme = resolveTheme(params.get('theme') || 'navy', params.get('color'));
+const data = {
+  title: params.get('long') ? 'SAHİBİNDEN DENİZ MANZARALI, ASANSÖRLÜ, OTOPARKLI, YENİ BİNADA ÖNÜ AÇIK GENİŞ 3+1 DAİRE FIRSAT' : 'Kadıköy Moda’da deniz manzaralı, yeni binada 3+1 daire',
+  price: '12.750.000 TL',
+  location: 'İstanbul / Kadıköy / Caferağa Mh.',
+  images: [sample(1600, 1067, 200, '1'), sample(900, 1200, 20, '2'), sample(1600, 1067, 120, '3'), sample(1200, 900, 280, '4')],
+  agentName: 'Moda Gayrimenkul',
+  agentPhone: '0532 123 45 67',
+  agentLogo: params.get('nologo') ? null : sample(400, 400, 330, 'M'),
+  details: { type: 'Satılık daire', rooms: '3+1', area: '135', floor: '4', listingNo: '1234567890' },
+};
+
+const assets = await prepare(data);
+for (const l of POST_LAYOUTS) {
+  const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1350 });
+  drawPostPreview(c.getContext('2d'), data, assets, { layout: l.id, theme });
+  const f = document.createElement('figure'); f.append(c, Object.assign(document.createElement('figcaption'), { textContent: l.name }));
+  document.getElementById('posts').append(f);
+}
+for (const l of STORY_LAYOUTS) {
+  const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 });
+  drawStoryPreview(c.getContext('2d'), data, assets, { layout: l.id, theme });
+  const f = document.createElement('figure'); f.append(c, Object.assign(document.createElement('figcaption'), { textContent: l.name }));
+  document.getElementById('stories').append(f);
+}
+window.harness = { data, assets, theme, renderStory, renderPost };
+document.getElementById('video').onclick = async () => {
+  const log = document.getElementById('log');
+  const t0 = performance.now();
+  const blob = await renderStory(data, { layout: params.get('story') || 'editorial', theme }, (p) => { log.textContent = `progress ${Math.round(p * 100)}%`; }, assets);
+  log.textContent = `done ${blob.size} bytes in ${Math.round(performance.now() - t0)} ms`;
+  window.lastBlob = blob;
+};
+document.title = 'ready';
+</script>
+</body>
+</html>

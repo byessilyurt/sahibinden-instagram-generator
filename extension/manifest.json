@@ -1,19 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Sahibinden Instagram Generator",
-  "version": "1.2.1",
-  "description": "Generate Instagram posts and stories from sahibinden.com listings",
+  "version": "2.0.0",
+  "description": "Create Instagram posts and story videos from sahibinden.com listings, right in your browser.",
   "permissions": [
     "activeTab",
     "scripting",
     "storage",
     "downloads",
     "notifications",
-    "tabs"
+    "tabs",
+    "offscreen"
   ],
   "host_permissions": [
-    "https://www.sahibinden.com/*",
-    "https://careful-cyan-goldfish-53.hostingersite.com/*"
+    "https://www.sahibinden.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -30,5 +30,6 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "minimum_chrome_version": "116"
 }

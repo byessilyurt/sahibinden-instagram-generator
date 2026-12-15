@@ -1,77 +1,47 @@
 # Sahibinden Instagram Generator
 
-Generate Instagram Posts and Stories from sahibinden.com listings automatically.
-
-## Project Structure
+Chrome extension that turns a sahibinden.com listing into an Instagram post (JPG) and story video (MP4). Everything renders locally in the browser: no server, nothing uploaded.
 
 ```
-sahibinden-instagram-generator/
-├── server/          # Next.js + Remotion backend
-└── extension/       # Chrome Extension
+extension/   Chrome extension (MV3); renders with Canvas + WebCodecs
+server/      Landing and privacy pages only (Next.js, hosted on Hostinger)
+scripts/     pack-extension.sh builds extension.zip for the Web Store
 ```
 
 ## Features
 
-- **Instagram Post (Image)**: 1080x1080 JPEG
-- **Instagram Story (Video)**: 1080x1920 MP4, 3s per image (up to 6) with fade transitions + 2s agent ending screen
-- Automatic image scraping from listing pages
-- Agent branding (logo, name, phone)
-- Blur-fill background for landscape images
-- Chrome extension for one-click generation
+- Post 1080×1350 (4:5) with 3 layouts: Tam fotoğraf, Çerçeveli, Kolaj
+- Story 1080×1920, 30 fps, 3 s per photo + 2.5 s agent card, 3 layouts: Editoryal, Bilgi kartı, Bölünmüş
+- 6 ready themes plus a custom agency color
+- Live preview in the popup (the story preview plays); pick and order photos (up to 8)
+- Reads price, title, location, property type, m², rooms, floor and listing number from the page
+- Settings sync across the user's Chrome profile
 
-## Server Setup
+## How it works
 
-Needs Node 20.9+.
+1. `popup.js` runs `scrape.js` in the listing tab and shows the preview with the `render/` modules.
+2. On export, `background.js` queues the job and sends it to an offscreen document (`offscreen.js`), so it keeps running after the popup closes.
+3. The offscreen document draws frames to an `OffscreenCanvas`, encodes H.264 with `VideoEncoder`, muxes with the vendored `mp4-muxer`, and the worker saves the file to `Downloads/Sahibinden/`.
+
+Needs Chrome 116+.
+
+## Development
+
+- Load unpacked: `chrome://extensions` → Developer mode → Load unpacked → `extension/`.
+- Without the extension: serve `extension/` over HTTP (e.g. `python3 -m http.server -d extension 8765`) and open
+  - `dev/harness.html`: every layout with sample data (`?theme=gold`, `?theme=custom&color=%23F2E8CF`, `?long=1`, `?nologo=1`), plus a video render button
+  - `dev/popup.html`: the real popup with stubbed `chrome.*` APIs
+- Package: `scripts/pack-extension.sh` (leaves out `dev/`), then upload `extension.zip` to the Web Store.
+
+## Server
 
 ```bash
-cd server
-npm install
-node scripts/bundle-remotion.mjs   # also part of npm run build
-npm run dev
+cd server && npm install && npm run dev
 ```
 
-Server runs at `http://localhost:3000`
+Static landing page and privacy policy (`/privacy`). Deployed to Hostinger; see `server/.hostinger/site.json`.
 
-### API Endpoints
+## Third-party
 
-| Endpoint | Method | Output |
-|----------|--------|--------|
-| `/api/generate` | POST | JPEG image (1080x1080), first image only |
-| `/api/generate-video` | POST | MP4 video (1080x1920) |
-
-Renders run one at a time behind a short queue; when the queue is full the API answers `503`.
-Tune with `RENDER_CONCURRENCY` (default 1) and `RENDER_MAX_QUEUE` (default 4).
-
-### Request Body
-
-```json
-{
-  "baslik": "Listing title",
-  "fiyat": "2.500.000 TL",
-  "konum": "Istanbul, Kadikoy",
-  "images": ["base64...", "base64..."],
-  "agentName": "Agent Name",
-  "agentPhone": "0532 123 45 67",
-  "agentLogo": "base64..."
-}
-```
-
-## Chrome Extension Setup
-
-1. Open Chrome: `chrome://extensions/`
-2. Enable **Developer mode**
-3. Click **Load unpacked**
-4. Select the `extension/` folder
-5. Navigate to any sahibinden.com listing
-6. Click extension icon and use!
-
-## Tech Stack
-
-- **Server**: Next.js 16, Remotion, Sharp, TypeScript
-- **Extension**: Chrome Manifest V3, JavaScript
-
-## Notes
-
-- Video generation takes 30-90 seconds
-- Server must be running for extension to work
-- Not deployable to Vercel (use Remotion Lambda for production)
+- Archivo font (SIL OFL), `extension/fonts/`
+- mp4-muxer 5.2.2 (MIT), `extension/vendor/`
