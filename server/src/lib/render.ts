@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { inspect } from 'util';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const MAX_IMAGES = 6;
@@ -39,12 +40,13 @@ export function preflight(req: NextRequest): NextResponse {
 export function errorResponse(req: NextRequest, error: unknown, fallback: string): NextResponse {
   const status = error instanceof HttpError ? error.status : 500;
   const message = error instanceof HttpError ? error.message : fallback;
-  if (status >= 500) console.error(fallback, error);
+  // Remotion can reject with non-Error values that console.error prints as {}.
+  if (status >= 500) console.error(fallback, inspect(error, { depth: 4 }));
+  const details = error instanceof HttpError
+    ? undefined
+    : error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
   return NextResponse.json(
-    {
-      error: message,
-      details: !(error instanceof HttpError) && error instanceof Error ? error.message : undefined,
-    },
+    { error: message, details },
     { status, headers: corsHeaders(req) }
   );
 }
